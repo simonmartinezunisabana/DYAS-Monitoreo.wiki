@@ -22,14 +22,12 @@ La llamada a inventario seguiría funcionando igual, pero **se perdería la prop
 
 ## ¿Qué tendría que agregar a este stack para obtener la bonificación de observabilidad de la entrega 3 de mi proyecto?
 
-Para el sistema del Proyecto 3 (AsisTec), seguiría la checklist del taller, adaptada a cada servicio (si alguno no es Java/Spring Boot, con el SDK de OpenTelemetry y un cliente de Prometheus de su lenguaje):
+El sistema del Proyecto 3 es **AsisTec**: un backend Node.js con arquitectura hexagonal y una app Expo/web servida por nginx. Según el README del Corte 3 ya tiene una parte de la observabilidad como bonificación: métricas con `prom-client`, Prometheus y un tablero de Grafana con p95, errores y *throughput* ligados al SLO, en el perfil `observabilidad` de su `docker-compose`. Comparándolo con la checklist de este taller, lo que tendría que agregar o confirmar es:
 
-1. **Exponer métricas**: Actuator + `micrometer-registry-prometheus` en cada servicio, y que aparezcan en **UP** en los targets de Prometheus (copiando las carpetas `prometheus/` y `grafana/` y ajustando los targets).
-2. **Dashboard aprovisionado** desde el repositorio con latencia **p95**, **tasa de error** y ***throughput*** de cada servicio, con el **umbral del SLO** del Corte 2 como línea de referencia.
-3. **Al menos una métrica de negocio propia** y graficada, por ejemplo solicitudes de apoyo técnico creadas o atendidas por estado, como hice con `pedidos_total`.
-4. **Al menos una regla de alerta** sobre errores o latencia, con `for:` para evitar falsos positivos.
-5. **Trazas en Jaeger** que atraviesen al menos dos servicios, usando los clientes HTTP autoconfigurados (`RestClient.Builder`) para que se propague `traceparent`.
-6. **Logs con `traceId`** (y, si hay tiempo, centralizados con búsqueda en Loki).
+1. **Trazas distribuidas con Jaeger.** Sumar un contenedor de Jaeger al compose e instrumentar el backend con el SDK de OpenTelemetry para Node (instrumentación de Express y HTTP). Como el backend es un solo proceso, para que la traza atraviese **al menos dos componentes** habría que hacer que la app web propague el encabezado `traceparent` hacia la API (pasando por nginx), de modo que la traza nazca en el cliente y continúe en el backend. Las llamadas de los adaptadores de entrada hacia los casos de uso y la base de datos se pueden marcar como spans propios, respetando la regla de dependencia del hexágono (la instrumentación vive en los adaptadores, no en el dominio).
+2. **Logs con `traceId`.** Un logger estructurado (por ejemplo, `pino`) que agregue el `traceId` activo a cada línea, para repetir el recorrido métrica → log → traza de este taller.
+3. **Reglas de alerta.** Un `alertas.yml` en Prometheus con, al menos, una alerta sobre el p95 de crear solicitud (umbral del SLO: 500 ms) o sobre la tasa de errores, con `for:` para evitar falsos positivos, y comprobar su ciclo Inactive → Pending → Firing como en la sección [Alertas](Alertas).
+4. **Confirmar lo que ya existe.** Que cada servicio con métricas aparezca en **UP** en los targets de Prometheus, que haya **al menos una métrica de negocio propia** graficada (por ejemplo, solicitudes por estado o escaladas por sede) y que todo el tablero esté aprovisionado desde el repositorio, como el `tienda.json` de este taller.
 
 ## Aprendizajes
 
